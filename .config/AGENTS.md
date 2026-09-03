@@ -104,6 +104,14 @@ Now proceeding with user request...
 - ✅ If a process is blocking (e.g., database lock), ask the user before killing it
 - ✅ Report what process is blocking and let the user decide
 
+**Inference server & proxycache management:**
+- 🚨 **llama-server** (port 18080) and **proxycache** (port 18083) are long-running services in `/Users/evantd/Models/`
+- ❌ **NEVER kill or restart these servers** without explicit user consent — they hold in-memory KV cache state needed for active conversations
+- ❌ **NEVER clear `slot-cache/` or `proxycache-meta/`** without explicit consent — these are disk checkpoints for slot restore
+- ✅ If the user asks you to work on proxycache code changes that require a restart, ask first and wait for confirmation
+- ✅ Manage llama-server via `/Users/evantd/Models/llama-server-personal.sh` (start/stop/restart)
+- ⚠️ llama-server must run WITHOUT `--kv-unified` — that flag causes P-cache to evict restored slot data
+
 **Launching long-lived background daemons (nohup wrappers, services):**
 - ❌ Plain `nohup cmd >> log 2>&1 &` (with or without `disown`, with or without `< /dev/null`) is **not reliable** from the Amp `Bash` tool — the child inherits the tool shell's process group and tends to get cleaned up when the tool's shell exits, even when it survived in past sessions.
 - ✅ Use `bash -mc 'nohup cmd >> log 2>&1 < /dev/null &'`. The `-m` flag forces job control, which puts `&` into a new process group; launchd then adopts it (PPID=1) when the tool shell exits. The shell will print `bash: cannot set terminal process group ...: Operation not supported on socket` and `bash: no job control in this shell` — these warnings are benign.
