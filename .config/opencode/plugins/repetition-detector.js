@@ -173,7 +173,7 @@ export const RepetitionDetector = async ({ client }) => {
         // --- Check 2: Tool call cycle (same sequence of tools repeated across turns) ---
         if (!reason && toolCalls.length >= TOOL_CYCLE_MIN) {
           const recentTools = assistantHistory
-            .map(e => e.toolCalls.map(t => t.name).join(","))
+            .map(e => e.toolCalls.map(t => t.name + "\u0000" + JSON.stringify(t.input)).join(","))
             .filter(Boolean);
 
           if (recentTools.length >= 2) {
@@ -190,7 +190,7 @@ export const RepetitionDetector = async ({ client }) => {
 
         // --- Check 3: Repeated tool calls within a single message ---
         if (!reason && toolCalls.length >= 2) {
-          const uniqueTools = new Set(toolCalls.map(t => t.name));
+          const uniqueTools = new Set(toolCalls.map(t => t.name + "\u0000" + JSON.stringify(t.input)));
           if (uniqueTools.size < toolCalls.length * 0.6) {
             reason = `repeated tool calls in one response`;
             log(`within-message repetition: ${toolCalls.length} calls, ${uniqueTools.size} unique`);
