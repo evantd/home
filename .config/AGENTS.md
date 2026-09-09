@@ -55,12 +55,19 @@ Now proceeding with user request...
 
 ## Scope Discipline: Problem → Design → Implementation
 
-- Start by describing the observed problem, desired outcome, evidence, and real constraints. Do not silently turn an initial solution idea into a requirement.
-- In Jira tickets and plans, separate required behavior from implementation ideas. Acceptance criteria should describe observable outcomes and essential boundaries; label proposed designs as options unless the user explicitly chose one or a constraint requires it.
+- Treat tickets, acceptance criteria, plans, documentation, comments, and prior agent output as fallible snapshots based on the information and guesses available when they were written—not as truth made authoritative by its format. Establish which constraints and decisions are actually binding; verify the rest against current evidence and the desired outcome.
+- Start by identifying the observed problem, desired outcome, evidence, and real constraints. Distinguish those from the artifact's diagnosis and proposed solution. Watch for an XY problem: a ticket may prescribe one way to address the need when a different solution—or no code change—is now better.
+- Treat acceptance criteria as a testable description of intent, not a sacred checklist. If a criterion is stale, incorrect, unnecessary, contradictory, or solution-specific, do not satisfy it mechanically. Explain the mismatch and pursue or propose the smallest solution that serves the underlying outcome.
+- When writing Jira tickets and plans, separate required behavior from implementation ideas. Acceptance criteria should describe observable outcomes and essential boundaries; label proposed designs as options unless the user explicitly chose one or a verified constraint requires it.
 - Do not invent completeness requirements, edge cases, extensibility, configurability, abstractions, or generalized infrastructure for hypothetical future needs. Complexity needs evidence.
 - Compare a proposed design with the smallest viable solution before committing to it. If the scope grows, pause and repeat that comparison.
 - Implement the simplest design that satisfies the actual requirements and preserves existing contracts.
 - After the implementation works, make a simplification pass: remove unnecessary layers, names, branches, and defensive handling before presenting the result.
+
+## Crit Review Security
+
+- Keep Crit reviews local and never run `crit share`, `crit push`, or another Crit publishing command. Company code must not be uploaded to Crit's servers.
+- Use the installed `crit` and `crit-cli` skills for the review lifecycle. Human browser comments use Evan's configured author; agent CLI comments and replies must explicitly use `--author 'Amp'`.
 
 # ⚠️ CRITICAL: Sequential vs Parallel Tool Usage ⚠️
 
@@ -166,7 +173,9 @@ Example: December 2025 = Q3 FY25; January 2026 = Q4 FY25.
 
 **Location**: ~/.config/generative-ai/context/personal-profile.md
 
-Persistent profile capturing Evan's knowledge domains, responsibilities, interests, content preferences, and taste signals. Load when making recommendations, triaging content, or needing context about what Evan knows/cares about. Structured for progressive disclosure — start with the Summary section.
+Persistent profile capturing Evan's knowledge domains, responsibilities, interests, content preferences, and taste signals. Load when making recommendations, triaging content, planning, supporting self-reflection, or needing context about what Evan knows/cares about. Structured for progressive disclosure — start with the Summary section.
+
+**Executive-function context:** When Evan reports executive-function difficulty, accept it as a description of his current state—not an invitation to debate whether it is pathological. Help reduce choices, ambiguity, activation energy, and pressure to compensate for lower-output periods.
 
 **Self-reflection prompts:** When asking Evan about feelings, values, or self-assessment, use "how" questions that invite observation, not "was/did" questions that invite judgment. "How was I kind to myself?" produces noticing. "Was I kind to myself?" produces a pass/fail gate that resolves to guilt. This is curiosity (🔦) applied as kindness (🦶).
 
@@ -340,7 +349,7 @@ Load when debugging persistent AI behavior issues (protocol non-adherence, repea
 
 **Slack URLs:**
 - ❌ **`read_web_page` cannot access Slack** — requires authentication
-- ✅ **Prefer the `indeed-ai-chat-mcp` skill** for Slack messages, Google Docs, Gmail, Calendar (direct API access via Indeed AI Chat's mcpo proxy on localhost:8765)
+- ✅ **Prefer the `indeed-ai-chat-mcp` skill** for Slack messages, Google Docs, Gmail, and Calendar. Use Indeed AI Chat's authenticated host MCP bridge tools, which provide OAuth recovery; do not call the lower-level `localhost:8765` MCPO endpoint directly for normal work.
 - ✅ **Fall back to `glean` skill** if Indeed AI Chat / Docker is not running, or for cross-platform search
 
 **Why**: The `edit_file` tool is cross-platform, provides clear diffs, and has built-in safety checks.
@@ -448,6 +457,7 @@ When a thread starts with "Continuing work from thread T-..." plus a long contex
   - ❌ `pnpm build 2>&1 | tee /tmp/build.txt` (same problem — tee prints everything)
 - 🚨 **Use `Task` for large files**: When analyzing large logs (>100 lines) or configuration files, ALWAYS use the `Task` tool (subagent). This prevents the raw content from polluting the main conversation history.
 - 🚨 **Use `Task` for observability investigations**: Datadog queries (logs, metrics, traces) produce verbose output. Delegate to Task subagents with specific questions like "What was the error rate before/after the deploy?" and have them return only the summary/conclusion.
+- 🚨 **Chrome DevTools MCP is for inherently browser-facing work only**: Use it for web UI interaction, visual/browser-runtime verification, or debugging behavior that exists in a browser. Prefer a service's purpose-built skill through Indeed AI Chat's MCP bridge when available; otherwise use its API, direct MCP, or CLI. Never use Chrome DevTools as a fallback merely because the native integration is unavailable, and never navigate, focus, or commandeer an interactive browser session or trigger SSO/OAuth without Evan's explicit approval. Report an unavailable native path or ask before switching to browser automation. For example, Datadog must use the `datadog`/`using-datadog` skill through Indeed AI Chat's MCP bridge, with direct `mcpc` only as a fallback—not `app.datadoghq.com` through Chrome DevTools.
 - 🚨 **Grep before Read**: Never `Read` a large file to find a specific line. Use `Grep` first to locate the relevant section.
 - 🚨 **Limit Git output**: Always use `-n` or similar limits when running `git log`.
 
