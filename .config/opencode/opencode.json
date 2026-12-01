@@ -105,6 +105,16 @@
 						"context": 131072,
 						"output":  32768
 					}
+				},
+				"inkling": {
+					"name": "Inkling 2 Mini 🧠 Looped MoE (UD-Q4_K_XL + DSpark, text+image)",
+					"modalities": {
+						"input": ["text", "image"]
+					},
+					"limit": {
+						"context": 131072,
+						"output":  32768
+					}
 				}
 			}
 		}
