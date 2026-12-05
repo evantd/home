@@ -106,6 +106,16 @@
 						"output":  32768
 					}
 				},
+				"qwen4": {
+					"name": "Qwen4-35B-A3B ⚡ MoE (3B active) — fastest local, text+image",
+					"modalities": {
+						"input": ["text", "image"]
+					},
+					"limit": {
+						"context": 131072,
+						"output":  32768
+					}
+				},
 				"inkling": {
 					"name": "Inkling 2 Mini 🧠 Looped MoE (UD-Q4_K_XL + DSpark, text+image)",
 					"modalities": {
