@@ -96,8 +96,8 @@
 						"output":  32768
 					}
 				},
-				"qwen4": {
-					"name": "Qwen4-35B-A3B ⚡ MoE (3B active) — fastest local, text+image",
+				"qwen-moe": {
+					"name": "Qwen4-35B-A3B ⚡ MoE (3B active) — latest MoE Qwen, fastest local, text+image",
 					"modalities": {
 						"input": ["text", "image"]
 					},
