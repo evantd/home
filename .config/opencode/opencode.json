@@ -96,16 +96,6 @@
 						"output":  32768
 					}
 				},
-				"qwen-moe": {
-					"name": "qwen3.6-35B-A3B 🚀 MoE (3B active) — fast fallback",
-					"modalities": {
-						"input": ["text", "image"]
-					},
-					"limit": {
-						"context": 131072,
-						"output":  32768
-					}
-				},
 				"qwen4": {
 					"name": "Qwen4-35B-A3B ⚡ MoE (3B active) — fastest local, text+image",
 					"modalities": {
