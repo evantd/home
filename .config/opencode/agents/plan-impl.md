@@ -1,7 +1,7 @@
 ---
 name: plan-impl
 description: Precise execution planning. Sequences work, identifies dependencies, manages risk. Turns designs into actionable steps.
-model: "llama-server-dedicated/qwen-dense"
+model: "llama-server-dedicated/brain"
 mode: all
 temperature: 0.4
 permission:

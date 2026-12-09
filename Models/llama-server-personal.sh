@@ -153,7 +153,7 @@ start_dedicated() {
         --mmproj \"$HOME/Models/Qwen3.8-27B-GGUF/mmproj-F16.gguf\" \
         --port \"$DEDICATED_PORT\" \
         --host \"$HOST\" \
-        --alias qwen-dense \
+        --alias brain \
         --ctx-size 262144 \
         --n-gpu-layers 99 \
         --parallel 2 \

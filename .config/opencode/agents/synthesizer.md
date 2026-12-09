@@ -1,7 +1,7 @@
 ---
 name: synthesizer
 description: Combines multiple proposals or plans into a single clean, self-contained design, taking the best elements from each.
-model: "llama-server-dedicated/qwen-dense"
+model: "llama-server-dedicated/brain"
 mode: all
 temperature: 0.6
 permission:

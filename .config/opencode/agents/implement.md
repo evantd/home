@@ -1,7 +1,7 @@
 ---
 name: implement
 description: Implementation agent. Writes, tests, and iterates until verification passes.
-model: "llama-server-dedicated/qwen-dense"
+model: "llama-server-dedicated/brain"
 mode: all
 temperature: 0.7
 permission:
