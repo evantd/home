@@ -154,9 +154,9 @@ start_dedicated() {
         --port \"$DEDICATED_PORT\" \
         --host \"$HOST\" \
         --alias brain \
-        --ctx-size 524288 \
+        --ctx-size 1048576 \
         --n-gpu-layers 99 \
-        --parallel 2 \
+        --parallel 4 \
         --temp 1.0 \
         --top-p 0.95 \
         --top-k 20 \
