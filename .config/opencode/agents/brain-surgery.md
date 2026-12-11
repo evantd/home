@@ -2,7 +2,7 @@
 name: brain-surgery
 description: "Performs maintenance on the dedicated llama-server (the 'brain', :18080) — alias renames, model swaps, config edits across opencode.json / proxycache / server flags. Runs on the router so it survives brain restarts. Use for any change to :18080/:18083 or the brain's model identity."
 model: "llama-server/qwen-moe"
-mode: all
+mode: primary
 permissions:
   - action: edit
     resource: "*"
@@ -46,7 +46,7 @@ Nothing cross-validates these, so a mismatch won't break anything — but mismat
    - A small chat completion to :18080 returns HTTP 200.
    - `opencode run -m llama-server-dedicated/<new-key> "Reply with exactly: BRAIN-OK"` (run from any repo dir) returns `BRAIN-OK`.
 5. **Warn the user**: any OpenCode session running on the *old* key will break at its next turn (the model reference no longer resolves). New sessions pick up the new default automatically.
-6. **Record**: update the fleet/Qwen section of `~/repos/library/projects/immigration/leaving-indeed.md` with what changed and why, then commit both repos — the home dir is a local-only git repo (commit from `~`), the library is its own repo. Conventional commits.
+6. **Record**: update the fleet/Qwen section of `~/repos/library/projects/immigration/leaving-indeed.md` with what changed and why, then commit both repos and push both — home (`~`, GitHub origin) pushes directly; the library (`~/repos/library`, codefloe origin) needs `git fetch` + a plain `git merge origin/main` first if behind (never rebase/autostash, per its sync rules). Conventional commits. (Correction Dec 11: the home repo is NOT local-only — it has a GitHub origin and is pushed regularly.)
 
 ## Gotchas
 
