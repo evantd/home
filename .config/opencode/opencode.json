@@ -21,12 +21,12 @@
 			},
 			"models": {
 				"brain": {
-					"name": "🧠 Brain (Qwen3.8-27B, always-loaded, text+image) — default",
+					"name": "🧠 Brain (Qwen4-35B-A3B, always-loaded, text+image) — default",
 					"modalities": {
 						"input": ["text", "image"]
 					},
 					"limit": {
-						"context": 131072,
+						"context": 262144,
 						"output":  32768
 					}
 				}
