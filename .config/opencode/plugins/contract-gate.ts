@@ -1,15 +1,16 @@
 // ~/.config/opencode/plugins/contract-gate.ts
 //
-// Contract gate for panel subagents.
+// Contract gate for panel subagents. (Migrated to OpenCode V2.)
 //
-// Fires after each `task` tool call whose subagent_type is a contract-bound
-// role (design / plan-impl / critic, any model variant). It locates the
-// deliverable file the subagent was told to write (path named in the task
-// prompt, cross-checked against files the subagent actually wrote), checks
-// the required "##" headers (in order, code fences stripped) AND the per-role
-// minimum line count, and on failure asks the SAME subagent session to fix it
-// once (reorganize for missing headers; expand with substance for too-short).
-// The orchestrator only sees a longer task call — the retry is transparent.
+// Fires after each `subagent` tool call (V1: `task`) whose agent is a
+// contract-bound role (design / plan-impl / critic, any model variant). It
+// locates the deliverable file the subagent was told to write (path named in
+// the task prompt, cross-checked against files the subagent actually wrote),
+// checks the required "##" headers (in order, code fences stripped) AND the
+// per-role minimum line count, and on failure asks the SAME subagent session
+// to fix it once (reorganize for missing headers; expand with substance for
+// too-short). The orchestrator only sees a longer task call — the retry is
+// transparent.
 //
 // Policy: one revision round, then annotate FORMAT-CHECK-FAILED (with the
 // real reason: missing headers and/or too short) so the orchestrator drops
@@ -21,10 +22,65 @@
 // Audit log: /tmp/contract-gate.log
 //
 // Usage: drop in ~/.config/opencode/plugins/ and restart OpenCode.
+//
+// V1 → V2 notes (verified against opencode v2.4.3):
+//   - tool.execute.after hook → ctx.tool.hook("execute.after", event); one
+//     mutable event replaces the (input, output) pair. Result mutations on
+//     event.result propagate to the model.
+//   - The task tool is now "subagent" (legacy aliases "task"/"subtask" still
+//     matched); input uses `agent` (V1: `subagent_type`) and `prompt`.
+//   - write/edit tool inputs use `path` (V1: `filePath`); message content
+//     parts use `name` (V1: `tool`) and live on `content` (V1: `parts`).
+//   - The child session id is read from event.result.metadata, falling back
+//     to the tool part's state.metadata, then to the newest child session.
+//   - ctx.session.prompt returns once QUEUED (V1 blocked), so the revision
+//     round waits with ctx.session.wait before re-checking.
 
-import { existsSync, readFileSync, appendFileSync } from "node:fs";
+import { Plugin } from "@opencode/plugin";
+import {
+  existsSync,
+  readFileSync,
+  appendFileSync,
+  mkdirSync,
+  openSync,
+  closeSync,
+  readdirSync,
+  statSync,
+  unlinkSync,
+} from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
 
 const LOG_FILE = process.env.CONTRACT_GATE_LOG || "/tmp/contract-gate.log";
+
+// Cross-process dedupe (same rationale as repetition-detector): multiple
+// OpenCode server processes / per-location plugin instances can all observe
+// the same tool call. An atomic O_EXCL claim file makes exactly one instance
+// run the contract check and inject the revision round.
+const CLAIM_DIR =
+  process.env.CONTRACT_GATE_CLAIM_DIR || join(homedir(), ".cache/opencode/contract-gate-claims");
+
+function claimCall(callID: string): boolean {
+  try {
+    mkdirSync(CLAIM_DIR, { recursive: true });
+    const file = join(CLAIM_DIR, callID.replace(/[^A-Za-z0-9_.-]/g, "_"));
+    try {
+      closeSync(openSync(file, "wx"));
+    } catch (err: any) {
+      if (err && err.code === "EEXIST") return false; // another instance got it
+      throw err;
+    }
+    const cutoff = Date.now() - 24 * 3600 * 1000;
+    for (const name of readdirSync(CLAIM_DIR)) {
+      try {
+        if (statSync(join(CLAIM_DIR, name)).mtimeMs < cutoff) unlinkSync(join(CLAIM_DIR, name));
+      } catch {}
+    }
+    return true;
+  } catch {
+    return true; // fail open
+  }
+}
 
 function log(msg: string) {
   const line = `[${new Date().toISOString()}] [contract-gate] ${msg}\n`;
@@ -146,14 +202,17 @@ function countLines(text: string): number {
 
 // ---------- deliverable location ----------
 
-// .md files the subagent wrote during its session (write/edit tool calls), in order.
-async function writtenMdFiles(client: any, sessionId: string): Promise<string[]> {
-  const res = await client.session.messages({ path: { id: sessionId } });
+// .md files the subagent wrote during its session (write/edit/patch tool
+// calls), in order. V2 inputs use `path` (V1 used `filePath`).
+async function writtenMdFiles(ctx: any, sessionId: string): Promise<string[]> {
+  const msgs = await ctx.session.context({ sessionID: sessionId });
   const files: string[] = [];
-  for (const msg of res.data ?? []) {
-    for (const part of msg.parts ?? []) {
-      if (part?.type === "tool" && (part.tool === "write" || part.tool === "edit")) {
-        const p = part.state?.input?.filePath;
+  for (const msg of msgs ?? []) {
+    if (msg?.type !== "assistant") continue;
+    for (const part of msg.content ?? []) {
+      if (part?.type === "tool" && (part.name === "write" || part.name === "edit" || part.name === "patch")) {
+        const input = part.state?.input;
+        const p = input?.path ?? input?.filePath;
         if (typeof p === "string" && p.endsWith(".md")) files.push(p);
       }
     }
@@ -162,11 +221,12 @@ async function writtenMdFiles(client: any, sessionId: string): Promise<string[]>
 }
 
 // Last non-empty text part of the subagent session (fallback deliverable).
-async function lastTextPart(client: any, sessionId: string): Promise<string | undefined> {
-  const res = await client.session.messages({ path: { id: sessionId } });
-  const msgs = res.data ?? [];
-  for (let i = msgs.length - 1; i >= 0; i--) {
-    for (const part of msgs[i].parts ?? []) {
+async function lastTextPart(ctx: any, sessionId: string): Promise<string | undefined> {
+  const msgs = await ctx.session.context({ sessionID: sessionId });
+  const list = msgs ?? [];
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i]?.type !== "assistant") continue;
+    for (const part of list[i].content ?? []) {
       if (part?.type === "text" && typeof part.text === "string" && part.text.trim()) return part.text;
     }
   }
@@ -179,36 +239,98 @@ function pathFromPrompt(prompt: string): string | undefined {
   return all ? all[all.length - 1] : undefined;
 }
 
+// The subagent tool reports the child session id in its result metadata
+// (V1: output.metadata.sessionId). Fall back to the tool part's state
+// metadata, then to the newest child session of the calling session.
+async function childSessionId(ctx: any, event: any): Promise<string | undefined> {
+  const meta = event.result?.metadata ?? {};
+  if (typeof meta.sessionID === "string") return meta.sessionID;
+  if (typeof meta.sessionId === "string") return meta.sessionId;
+
+  try {
+    const msgs = await ctx.session.context({ sessionID: event.sessionID });
+    for (const msg of msgs ?? []) {
+      if (msg?.type !== "assistant") continue;
+      for (const part of msg.content ?? []) {
+        if (part?.type === "tool" && part.id === event.id) {
+          const sm = part.state?.metadata ?? {};
+          if (typeof sm.sessionID === "string") return sm.sessionID;
+          if (typeof sm.sessionId === "string") return sm.sessionId;
+        }
+      }
+    }
+  } catch {}
+
+  try {
+    const page = await ctx.session.list({ parentID: event.sessionID, order: "desc", limit: 1 });
+    const newest = page?.data?.[0];
+    if (newest?.id) return newest.id;
+  } catch {}
+
+  return undefined;
+}
+
+// Append a note to a tool result, whichever output field it uses.
+function annotateResult(result: any, note: string) {
+  if (typeof result.output === "string") {
+    result.output = result.output + note;
+    return;
+  }
+  if (typeof result.content === "string") {
+    result.content = result.content + note;
+    return;
+  }
+  if (Array.isArray(result.content)) {
+    result.content = [...result.content, { type: "text", text: note }];
+    return;
+  }
+  result.content = note;
+}
+
 // ---------- plugin ----------
 
-export const ContractGate = async ({ client }: { client: any }) => {
-  log("loaded");
+export default Plugin.define({
+  id: "contract-gate",
+  async setup(ctx) {
+    log("loaded");
 
-  return {
-    "tool.execute.after": async (input: any, output: any) => {
-      if (input.tool !== "task") return;
-      const agent = typeof input.args?.subagent_type === "string" ? input.args.subagent_type : undefined;
+    await ctx.tool.hook("execute.after", async (event: any) => {
+      // V2 renamed the task tool to "subagent"; legacy aliases still occur.
+      if (event.tool !== "subagent" && event.tool !== "task" && event.tool !== "subtask") return;
+      if (event.status !== "completed") return;
+
+      const input = (event.input ?? {}) as Record<string, any>;
+      const agent =
+        typeof input.agent === "string"
+          ? input.agent
+          : typeof input.subagent_type === "string"
+            ? input.subagent_type
+            : undefined;
       const contract = agent ? contractFor(agent) : undefined;
-      const sessionId =
-        typeof output.metadata?.sessionId === "string" ? output.metadata.sessionId : undefined;
-      if (!contract || !sessionId) return;
-      if (typeof output.output !== "string") return;
+      if (!contract) return;
+      if (!claimCall(String(event.id))) return; // another instance owns this call
+
+      const sessionId = await childSessionId(ctx, event);
+      if (!sessionId) {
+        log(`no child session id for ${agent} (call ${event.id}); skipping`);
+        return;
+      }
 
       try {
-        const promptText = typeof input.args?.prompt === "string" ? input.args.prompt : "";
+        const promptText = typeof input.prompt === "string" ? input.prompt : "";
         const named = pathFromPrompt(promptText);
 
         // Locate the deliverable: prefer the prompt-named path if the agent
         // actually wrote it; else the last .md the agent wrote; else the
         // prompt-named path (the revision will instruct writing there).
-        const written = await writtenMdFiles(client, sessionId);
+        const written = await writtenMdFiles(ctx, sessionId);
         let file: string | undefined;
         if (named && written.includes(named)) file = named;
         else if (written.length) file = written[written.length - 1];
         else if (named) file = named;
 
         let text =
-          file && existsSync(file) ? readFileSync(file, "utf8") : await lastTextPart(client, sessionId);
+          file && existsSync(file) ? readFileSync(file, "utf8") : await lastTextPart(ctx, sessionId);
         if (!text) {
           log(`no deliverable found for ${agent} (${sessionId}); skipping`);
           return;
@@ -254,38 +376,47 @@ export const ContractGate = async ({ client }: { client: any }) => {
           'Keep exactly the required top-level sections (no others). Where a section has nothing to add, write "N/A".',
         );
 
-        await client.session.prompt({
-          path: { id: sessionId },
-          body: { agent, parts: [{ type: "text", text: revision.join("\n") }] },
-        });
+        await ctx.session.prompt({ sessionID: sessionId, text: revision.join("\n") });
+        // V2 prompt returns once queued; wait for the revision to finish.
+        try {
+          await ctx.session.wait({ sessionID: sessionId });
+        } catch {}
 
         // Re-locate: the agent may have written a new file during revision.
-        const written2 = await writtenMdFiles(client, sessionId);
+        const written2 = await writtenMdFiles(ctx, sessionId);
         const file2 = written2[written2.length - 1] ?? target;
-        const text2 = existsSync(file2) ? readFileSync(file2, "utf8") : await lastTextPart(client, sessionId);
+        const text2 = existsSync(file2) ? readFileSync(file2, "utf8") : await lastTextPart(ctx, sessionId);
         const shape2 = text2 ? checkContract(text2, contract) : { ok: false, missing: contract };
         const nLines2 = text2 ? countLines(text2) : 0;
         const tooShort2 = minLines > 0 && nLines2 < minLines;
 
         if (shape2.ok && !tooShort2) {
-          output.output += `\n\n[contract-gate] initial check failed (${problems.join(
-            "; ",
-          )}); one in-session revision requested — output now conforms at ${file2} (${nLines2} lines).`;
+          annotateResult(
+            event.result,
+            `\n\n[contract-gate] initial check failed (${problems.join(
+              "; ",
+            )}); one in-session revision requested — output now conforms at ${file2} (${nLines2} lines).`,
+          );
           log(`PASS(after revision) ${agent} ${sessionId} file=${file2} lines=${nLines2}`);
         } else {
           const problems2: string[] = [];
           if (!shape2.ok) problems2.push(`missing/out-of-order headers: ${shape2.missing.join(", ")}`);
           if (tooShort2) problems2.push(`too short: ${nLines2} lines < ${minLines} minimum`);
-          output.output += `\n\n[contract-gate] FORMAT-CHECK-FAILED: still non-conformant after 1 revision (${problems2.join(
-            "; ",
-          )}). Drop this panel member (N-1) and record THIS reason verbatim — do not invent a different cause.`;
+          annotateResult(
+            event.result,
+            `\n\n[contract-gate] FORMAT-CHECK-FAILED: still non-conformant after 1 revision (${problems2.join(
+              "; ",
+            )}). Drop this panel member (N-1) and record THIS reason verbatim — do not invent a different cause.`,
+          );
           log(`FAIL(after revision) ${agent} ${sessionId} file=${file2} ${problems2.join("; ")}`);
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         log(`ERROR ${agent ?? "?"} ${sessionId ?? "?"}: ${msg}`);
-        output.output += `\n\n[contract-gate] check error (non-fatal, original output returned): ${msg}`;
+        try {
+          annotateResult(event.result, `\n\n[contract-gate] check error (non-fatal, original output returned): ${msg}`);
+        } catch {}
       }
-    },
-  };
-};
+    });
+  },
+});
