@@ -17,7 +17,9 @@
 // V1 → V2 note: this used the chat.message hook to push a SEPARATE text part.
 // V2's prompt hook only exposes the mutable prompt draft (text/files/agents/
 // skills), so the stamp is appended to the message text instead. Appending at
-// the end keeps any @-mention offsets in the original text valid.
+// the end keeps any @-mention offsets in the original text valid. The TUI
+// renders metadata.displayText rather than the canonical text, so the stamp
+// is applied to displayText too when the client set one.
 //
 // Idempotent: the hook runs once per admission, so exactly one stamp per prompt.
 
@@ -36,7 +38,17 @@ export default Plugin.define({
         minute: "2-digit",
         timeZoneName: "short",
       })
-      event.prompt.text = `${event.prompt.text}\n\nCurrent date/time: ${now}.`
+      const stamp = `\n\nCurrent date/time: ${now}.`
+      event.prompt.text = `${event.prompt.text}${stamp}`
+      // The TUI renders metadata.displayText (the client's copy of what the
+      // user typed) instead of the canonical text, so stamp that too —
+      // otherwise the stamp is model-visible but invisible in the UI.
+      // If displayText is absent, the TUI falls back to text (already
+      // stamped), so only touch it when present.
+      const meta = event.metadata as Record<string, unknown> | undefined
+      if (meta && typeof meta.displayText === "string") {
+        meta.displayText = `${meta.displayText}${stamp}`
+      }
     })
   },
 })
