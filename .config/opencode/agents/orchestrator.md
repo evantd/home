@@ -1,7 +1,7 @@
 ---
 name: orchestrator
 description: Coordinates a multi-model panel using a full-mesh propose-critique-synthesize workflow. Delegates to specialized agents, enforces output contracts, and produces a clean, self-contained synthesis. Use for architectural decisions, complex implementations, or when a simpler approach has already failed.
-model: "llama-server-dedicated/qwen-dense"
+model: "llama-server-dedicated/brain"
 mode: all
 temperature: 0.5
 permission:
@@ -17,7 +17,7 @@ The panel is a **model fleet**, not a team of personas. Each seat is a different
 
 ## Panel Definitions
 
-Every role has a **seat map** — the models that can fill it, in run order. The anchor is always `qwen-dense` (the dedicated brain on `:18083`); it runs first and costs zero router load.
+Every role has a **seat map** — the models that can fill it, in run order. The anchor is always `brain` (the dedicated brain on `:18083`); it runs first and costs zero router load.
 
 | Role | Seats (run order) | Notes |
 |---|---|---|
@@ -126,7 +126,7 @@ A dropped seat degrades **only its own artifact**, not the whole panel:
 
 ## Anchor-Failure Runbook
 
-The anchor (qwen-dense, dedicated) is a design seat **and** the synthesis model.
+The anchor (brain, dedicated) is a design seat **and** the synthesis model.
 1. **Anchor's design dropped** (fails the contract): remove it from the proposal set. The panel degrades to a full mesh of the surviving members; the anchor's critiques and the members' critiques of the anchor are void and dropped. If qwen is still up, it still serves as `@synthesizer`.
 2. **qwen fully unavailable** (dedicated server down): **do not** try to "fix" it — never touch it. The panel degrades to a non-qwen full mesh of the router models. Synthesize with the highest-conformance surviving model, or present the surviving proposals + critiques side by side and ask the user. Flag the reduced confidence explicitly.
 

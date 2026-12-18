@@ -72,7 +72,7 @@ EMBED_PIDFILE="$HOME/Models/embedding-server.pid"
 # On 128GB Apple Silicon, 524K @ q8 (~38 GB GPU) fits. Metal command buffer
 # working memory can still OOM during large decode batches — Metal has its own
 # limits beyond the KV cache.
-DEDICATED_MODEL="$HOME/Models/Qwen3.8-27B-GGUF/Qwen3.8-27B-Q8_0.gguf"
+DEDICATED_MODEL="$HOME/Models/unsloth-Qwen4-35B-A3B-GGUF/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"
 DEDICATED_PORT="${LLAMA_DEDICATED_PORT:-18080}"
 DEDICATED_LOG="$HOME/Models/dedicated-server.log"
 DEDICATED_PIDFILE="$HOME/Models/dedicated-server.pid"
@@ -150,18 +150,20 @@ start_dedicated() {
     echo "Starting dedicated server on $HOST:$DEDICATED_PORT (always loaded, never sleeps)..."
     nohup bash -c "stdbuf -oL -eL llama-server \
         --model \"$DEDICATED_MODEL\" \
-        --mmproj \"$HOME/Models/Qwen3.8-27B-GGUF/mmproj-F16.gguf\" \
+        --mmproj \"$HOME/Models/unsloth-Qwen4-35B-A3B-GGUF/mmproj-F16.gguf\" \
         --port \"$DEDICATED_PORT\" \
         --host \"$HOST\" \
-        --alias qwen-dense \
-        --ctx-size 262144 \
+        --alias brain \
+        --ctx-size 1048576 \
         --n-gpu-layers 99 \
-        --parallel 2 \
-        --temp 0.6 \
+        --parallel 4 \
+        --temp 1.0 \
         --top-p 0.95 \
         --top-k 20 \
         --cache-type-k q8_0 \
         --cache-type-v q8_0 \
+        --override-tensor per_layer_token_embd=CPU \
+        --cache-ram 16384 \
         --jinja \
         --log-timestamps \
         --log-verbosity \"$LOG_VERBOSITY\" \
@@ -170,7 +172,7 @@ start_dedicated() {
         --no-kv-unified \
         --slot-save-path \"$HOME/Models/slot-cache\" \
         --spec-type draft-mtp \
-        --spec-draft-n-max 4 \
+        --spec-draft-n-max 2 \
         --reasoning-preserve \
         2>&1 | LOG_NAME=\"dedicated-server.log\" python3 \"$HOME/Models/log_wrapper.py\"" >/dev/null 2>/dev/null &
     echo $! > "$DEDICATED_PIDFILE"

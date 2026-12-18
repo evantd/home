@@ -1,7 +1,8 @@
 {
 	"$schema":       "https://opencode.ai/config.json",
 	"permission":    "allow",
-	"model":         "llama-server-dedicated/qwen-dense",
+	"snapshot":      false,
+	"model":         "llama-server-dedicated/brain",
 	"default_agent": "assistant",
 	"instructions": [
 		"instructions/common.md"
@@ -19,13 +20,13 @@
 				"baseURL": "http://localhost:{env:LLAMA_PROXYCACHE_PORT}/v1"
 			},
 			"models": {
-				"qwen-dense": {
-					"name": "Qwen3.8-27B 🧠 Dense (always-loaded, text+image) — default",
+				"brain": {
+					"name": "🧠 Brain (Qwen4-35B-A3B, always-loaded, text+image) — default",
 					"modalities": {
 						"input": ["text", "image"]
 					},
 					"limit": {
-						"context": 131072,
+						"context": 262144,
 						"output":  32768
 					}
 				}
@@ -96,7 +97,17 @@
 					}
 				},
 				"qwen-moe": {
-					"name": "qwen3.6-35B-A3B 🚀 MoE (3B active) — fast fallback",
+					"name": "Qwen4-35B-A3B ⚡ MoE (3B active) — latest MoE Qwen, fastest local, text+image",
+					"modalities": {
+						"input": ["text", "image"]
+					},
+					"limit": {
+						"context": 131072,
+						"output":  32768
+					}
+				},
+				"inkling": {
+					"name": "Inkling 2 Mini 🧠 Looped MoE (UD-Q4_K_XL + DSpark, text+image)",
 					"modalities": {
 						"input": ["text", "image"]
 					},

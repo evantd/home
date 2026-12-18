@@ -1,7 +1,7 @@
 ---
 name: daily-planner
 description: Specialized agent for daily and weekly planning routines. Executes planning workflows end-to-end.
-model: "llama-server-dedicated/qwen-dense"
+model: "llama-server-dedicated/brain"
 mode: all
 temperature: 0.5
 permission:
