@@ -187,12 +187,12 @@ Load this file when discussing web performance, Core Web Vitals, Lighthouse scor
 
 ## Writing Style Guide
 
-**Location**: ~/indeed/writing-style/
+**Location**: ~/repos/library/writing-style/ (start at `index.md`)
 
 When drafting content, load context-specific guides (Slack, Confluence, code review, etc.) from that directory.
 
 For substantive AI-assisted prose that Evan will send or publish, run the draft
-through `python3 ~/indeed/writing-style/scripts/llm_cliche_highlighter.py` via
+through `python3 ~/repos/library/writing-style/scripts/llm_cliche_highlighter.py` via
 stdin before presenting it. Treat matches as review prompts, not automatic
 failures: revise accidental LLM mannerisms and preserve intentional language.
 Do not run this check on ordinary conversational replies.
