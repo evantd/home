@@ -407,6 +407,18 @@ restart_proxycache() {
     start_proxycache
 }
 
+restart_embed() {
+    stop_one "embedding-server" "$EMBED_PIDFILE" "" "$EMBED_PORT"
+    sleep 2
+    start_embed
+}
+
+restart_vibe() {
+    stop_vibe
+    sleep 2
+    start_vibe
+}
+
 case "${1:-status}" in
     start)       start ;;
     stop)        stop ;;
@@ -414,10 +426,12 @@ case "${1:-status}" in
     restart-dedicated) restart_dedicated ;;
     restart-router)    restart_router ;;
     restart-proxycache) restart_proxycache ;;
+    restart-embed)     restart_embed ;;
+    restart-vibe)      restart_vibe ;;
     status)      status ;;
     log)         tail -f "$DEDICATED_LOG" ;;
     embed-log)   tail -f "$EMBED_LOG" ;;
     dedicated-log) tail -f "$DEDICATED_LOG" ;;
     proxycache-log) tail -f "$PROXYCACHE_LOG" ;;
-    *)           echo "Usage: $0 {start|stop|restart|restart-dedicated|restart-router|status|log|embed-log|dedicated-log|proxycache-log}" ;;
+    *)           echo "Usage: $0 {start|stop|restart|restart-dedicated|restart-router|restart-proxycache|restart-embed|restart-vibe|status|log|embed-log|dedicated-log|proxycache-log}" ;;
 esac
