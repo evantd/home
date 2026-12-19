@@ -4,6 +4,9 @@
 	"snapshot":      false,
 	"model":         "llama-server-dedicated/brain",
 	"default_agent": "assistant",
+	"experimental": {
+		"subagent_depth": 2
+	},
 	"instructions": [
 		"instructions/common.md"
 	],
@@ -17,13 +20,13 @@
 			"npm":  "@ai-sdk/openai-compatible",
 			"name": "llama-server dedicated (via proxycache)",
 			"options": {
-				"baseURL": "http://localhost:{env:LLAMA_PROXYCACHE_PORT}/v1"
+				"baseURL": "http://localhost:18083/v1"
 			},
 			"models": {
 				"brain": {
-					"name": "🧠 Brain (Qwen4-35B-A3B, always-loaded, text+image) — default",
+					"name": "🧠 Brain (Muse Glimmer 1.5 30B, always-loaded, text-only until llama.cpp ≥ b13489) — default",
 					"modalities": {
-						"input": ["text", "image"]
+						"input": ["text"]
 					},
 					"limit": {
 						"context": 262144,
@@ -52,7 +55,7 @@
 			"npm":  "@ai-sdk/openai-compatible",
 			"name": "llama-server router (direct)",
 			"options": {
-				"baseURL": "http://localhost:{env:LLAMA_INFERENCE_PORT}/v1"
+				"baseURL": "http://localhost:18082/v1"
 			},
 			"models": {
 				"qwen-dense": {
@@ -73,12 +76,9 @@
 					}
 				},
 				"muse-dense": {
-					"name": "Muse Glimmer 30B 🎨 Dense multimodal — creative reasoning",
-					"modalities": {
-						"input": ["text", "image"]
-					},
+					"name": "Muse Glimmer 1.5 30B 🎨 Dense (UD-Q4_K_XL, text-only until llama.cpp supports 1.5 projector) — creative reasoning",
 					"limit": {
-						"context": 131072,
+						"context": 262144,
 						"output":  32768
 					}
 				},
@@ -102,7 +102,7 @@
 						"input": ["text", "image"]
 					},
 					"limit": {
-						"context": 131072,
+						"context": 262144,
 						"output":  32768
 					}
 				},

@@ -72,7 +72,7 @@ EMBED_PIDFILE="$HOME/Models/embedding-server.pid"
 # On 128GB Apple Silicon, 524K @ q8 (~38 GB GPU) fits. Metal command buffer
 # working memory can still OOM during large decode batches — Metal has its own
 # limits beyond the KV cache.
-DEDICATED_MODEL="$HOME/Models/unsloth-Qwen4-35B-A3B-GGUF/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"
+DEDICATED_MODEL="$HOME/Models/Muse-Glimmer-1.5-30B-GGUF/Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf"
 DEDICATED_PORT="${LLAMA_DEDICATED_PORT:-18080}"
 DEDICATED_LOG="$HOME/Models/dedicated-server.log"
 DEDICATED_PIDFILE="$HOME/Models/dedicated-server.pid"
@@ -138,6 +138,12 @@ start_embed() {
 }
 
 start_dedicated() {
+    # Brain = Muse Glimmer 1.5 30B (UD-Q4_K_XL) since Dec 19 2026 (was Qwen4-35B-A3B).
+    # mmproj intentionally omitted: llama.cpp stable 1.2.0/b13368 lacks the
+    # muse-glimmer-1.5 projector (PR #35153, b13489) -> brain is text-only.
+    # Re-add: --mmproj "$HOME/Models/Muse-Glimmer-1.5-30B-GGUF/mmproj-Muse-Glimmer-1.5-30B-Q4_K_M.gguf"
+    # once a brew bottle includes it. Mirrors the [muse-dense] router preset
+    # (dflash2 drafter, n-max 6 = benched best; top-k 64 per Meta).
     if [ -f "$DEDICATED_PIDFILE" ] && kill -0 "$(cat "$DEDICATED_PIDFILE")" 2>/dev/null; then
         echo "Dedicated server already running (PID $(cat "$DEDICATED_PIDFILE"))"
         return 0
@@ -150,7 +156,6 @@ start_dedicated() {
     echo "Starting dedicated server on $HOST:$DEDICATED_PORT (always loaded, never sleeps)..."
     nohup bash -c "stdbuf -oL -eL llama-server \
         --model \"$DEDICATED_MODEL\" \
-        --mmproj \"$HOME/Models/unsloth-Qwen4-35B-A3B-GGUF/mmproj-F16.gguf\" \
         --port \"$DEDICATED_PORT\" \
         --host \"$HOST\" \
         --alias brain \
@@ -159,10 +164,9 @@ start_dedicated() {
         --parallel 4 \
         --temp 1.0 \
         --top-p 0.95 \
-        --top-k 20 \
+        --top-k 64 \
         --cache-type-k q8_0 \
         --cache-type-v q8_0 \
-        --override-tensor per_layer_token_embd=CPU \
         --cache-ram 16384 \
         --jinja \
         --log-timestamps \
@@ -171,8 +175,9 @@ start_dedicated() {
         --perf \
         --no-kv-unified \
         --slot-save-path \"$HOME/Models/slot-cache\" \
-        --spec-type draft-mtp \
-        --spec-draft-n-max 2 \
+        --spec-type draft-dflash2 \
+        --spec-draft-model \"$HOME/Models/Muse-Glimmer-1.5-30B-GGUF/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf\" \
+        --spec-draft-n-max 6 \
         --reasoning-preserve \
         2>&1 | LOG_NAME=\"dedicated-server.log\" python3 \"$HOME/Models/log_wrapper.py\"" >/dev/null 2>/dev/null &
     echo $! > "$DEDICATED_PIDFILE"
